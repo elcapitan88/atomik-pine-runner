@@ -1,0 +1,34 @@
+name: Discord changelog
+
+# Posts member-facing release notes to the Discord #changelog channel once Railway reports the
+# production deploy succeeded. Only merged PRs labeled `changelog` are posted, and only the
+# "## Changelog" section of their description; each then gets `changelog-posted`.
+# Script: .github/scripts/discord_changelog.py. Secret: DISCORD_CHANGELOG_WEBHOOK.
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: discord-changelog
+  cancel-in-progress: false
+
+jobs:
+  post:
+    if: github.event.deployment_status.state == 'success' && contains(github.event.deployment.environment, 'production')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Post the changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DEPLOYED_SHA: ${{ github.event.deployment.sha }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
+        run: python3 .github/scripts/discord_changelog.py
