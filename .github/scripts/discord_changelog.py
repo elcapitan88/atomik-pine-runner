@@ -37,6 +37,14 @@ MAX_DESCRIPTION = 4000  # Discord: 4096 per embed description
 
 SECTION = re.compile(r"^#{2,3}[ \t]*changelog[ \t]*$(.*?)(?=^#{1,3}[ \t]|\Z)", re.I | re.M | re.S)
 EMPTY_NOTES = {"", "none", "n/a", "na", "skip", "-"}
+# Tool attribution that ends PR descriptions ("🤖 Generated with [Claude Code](…)",
+# "Co-Authored-By: …"). The Changelog section is usually last, so these lines fell
+# inside it and were posted to members; they are never part of the note.
+ATTRIBUTION = re.compile(
+    r"^[ \t]*(?:[^\w\s]+[ \t]*)?(?:generated (?:with|by)[ \t]+\[?claude code\b.*|co-authored-by:.*)$\n?",
+    re.I | re.M,
+)
+TRAILING_RULE = re.compile(r"(?:\n[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*)+\Z")
 
 
 def gh(method, path, body=None):
@@ -61,7 +69,8 @@ def note_from_body(body):
     m = SECTION.search((body or "").replace("\r\n", "\n"))
     if not m:
         return ""
-    text = re.sub(r"<!--.*?-->", "", m.group(1), flags=re.S).strip()
+    text = re.sub(r"<!--.*?-->", "", m.group(1), flags=re.S)
+    text = TRAILING_RULE.sub("", ATTRIBUTION.sub("", text).rstrip()).strip()
     return "" if text.lower().strip(" .") in EMPTY_NOTES else text
 
 
