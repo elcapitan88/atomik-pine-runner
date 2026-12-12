@@ -66,7 +66,9 @@ def gh(method, path, body=None):
 
 def note_from_body(body):
     """The member-facing note: the PR description's '## Changelog' section, or ''."""
-    m = SECTION.search((body or "").replace("\r\n", "\n"))
+    # Bodies edited on Windows carry "\r\n" and stray "\r" ("\r\r\r\n"). "$" never matches before a
+    # "\r", so a real note was skipped as "no note": normalise every line ending first.
+    m = SECTION.search(re.sub(r"\r+\n|\r", "\n", body or ""))
     if not m:
         return ""
     text = re.sub(r"<!--.*?-->", "", m.group(1), flags=re.S)
