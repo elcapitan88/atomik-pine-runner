@@ -249,6 +249,38 @@ index c0ce740..ca3f73d 100644
  export class PolylineObject {
      public id: number;
      public points: ChartPointObject[];
+diff --git a/src/namespaces/strategy/utils.ts b/src/namespaces/strategy/utils.ts
+index 6b5551b..a79c427 100644
+--- a/src/namespaces/strategy/utils.ts
++++ b/src/namespaces/strategy/utils.ts
+@@ -3699,10 +3699,14 @@ export function initializeStrategy(context: any, config: any): void {
+ }
+ 
+ /**
+- * Deep-clone a plain-data value (primitives, arrays, plain objects, Map).
++ * Deep-clone a plain-data value (primitives, arrays, plain objects, Map, Set).
+  * Strategy state holds only plain data — Trade/Order/ledger rows are object
+  * literals, and the few Maps hold plain values — so this covers
+  * every field without a structuredClone dependency.
++ *
++ * Set: an open trade's `_exits_filled` (ids of the exit orders that already
++ * closed part of it). Copied as a plain object it lost `.has()`, so the first
++ * streaming tick after one leg of a split exit filled threw.
+  */
+ function clonePlainValue<T>(value: T): T {
+     if (Array.isArray(value)) {
+@@ -3713,6 +3717,11 @@ function clonePlainValue<T>(value: T): T {
+         value.forEach((v, k) => copy.set(k, clonePlainValue(v)));
+         return copy as unknown as T;
+     }
++    if (value instanceof Set) {
++        const copy = new Set();
++        value.forEach((v) => copy.add(clonePlainValue(v)));
++        return copy as unknown as T;
++    }
+     if (value !== null && typeof value === 'object') {
+         const copy: any = {};
+         for (const key of Object.keys(value)) {
 diff --git a/src/namespaces/ta/methods/vwap.ts b/src/namespaces/ta/methods/vwap.ts
 index 50bc773..b4d32b1 100644
 --- a/src/namespaces/ta/methods/vwap.ts

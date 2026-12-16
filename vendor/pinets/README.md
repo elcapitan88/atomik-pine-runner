@@ -36,6 +36,12 @@ case in `test/pinets-patches.test.mjs` (or the test named).
 9. **Drawing id counters** are readable / settable (`snapshotDrawingIds` / `restoreDrawingIds`): 0.14
    numbers drawings from module-level counters, so a stream rolls them back with a discarded tick and
    keeps them out of a `request.security` rebuild; ids then match a one-shot run.
+10. **The strategy rollback keeps Sets** (`clonePlainValue` in `strategy/utils.ts`). An open trade's
+    `_exits_filled` (the exit orders that already closed part of it) is a Set; the streaming rollback
+    copied it as a plain object, so after one leg of a split exit filled the next tick threw
+    "`_exits_filled?.has is not a function`", lost the stream and re-ran the whole history on every
+    tick until the trade closed. Test: `test/strategy-rollback.test.mjs`. Not fixed upstream (main,
+    Dec 2026).
 
 Sandbox-side for 0.14 (`src/sandbox.mjs`): `AbortController` / `AbortSignal` / `TextEncoder` /
 `TextDecoder` for the isolate, deadline timers (> 1s) never fire, drawing stores read through
