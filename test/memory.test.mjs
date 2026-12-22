@@ -95,8 +95,9 @@ describe('daily recycle in the live manager', () => {
 
   async function setup(config = {}) {
     const calls = [];
+    const opens = [];
     const streams = {
-      async open(key, p) { calls.push(['open', key]); return { ok: true, live: live(p.bars.length, p.bars.at(-1).openTime), heap_mb: 5 }; },
+      async open(key, p, opts) { calls.push(['open', key]); opens.push({ key, payloadMs: p.timeout_ms, hostMs: opts?.timeoutMs }); return { ok: true, live: live(p.bars.length, p.bars.at(-1).openTime), heap_mb: 5 }; },
       async update() { return { ok: false, stream_missing: true }; },
       async recycle() { calls.push(['recycle streams']); return 2; },
       closeStream() {},
@@ -115,7 +116,7 @@ describe('daily recycle in the live manager', () => {
     m.feed = { setSymbols() {}, stats: {} };
     await m.sync();
     for (const s of m.sessions.values()) { s.bars = [0, 1, 2].map(bar); s.warmed = true; s.streamed = true; }
-    return { m, calls };
+    return { m, calls, opens };
   }
 
   it('in the break it replaces the workers and reopens every session from history, once per day', async () => {
@@ -135,6 +136,30 @@ describe('daily recycle in the live manager', () => {
     const { m, calls } = await setup({ dailyRecycle: false });
     await m.maintenanceForTest(Date.parse('2026-11-30T22:10:00Z'));
     expect(calls).toEqual([]);
+  });
+
+  it('reopening from history gets the open limit, not the update limit', async () => {
+    // A heavy script runs its whole warmup on a reopen: under the update limit
+    // it timed out after every daily recycle and never ran again (Dec 2026).
+    const { m, opens } = await setup({ liveRunTimeoutMs: 1000, liveOpenTimeoutMs: 5000 });
+    await m.maintenanceForTest(Date.parse('2026-11-30T22:10:00Z'));
+    expect(opens.map((o) => [o.payloadMs, o.hostMs])).toEqual([[5000, 5000], [5000, 5000]]);
+  });
+
+  it('the open limit is never below the update limit', async () => {
+    const { m, opens } = await setup({ liveRunTimeoutMs: 1000, liveOpenTimeoutMs: 10 });
+    await m.recycle('test');
+    expect(opens.every((o) => o.payloadMs === 1000 && o.hostMs === 1000)).toBe(true);
+    const old = await setup({ liveRunTimeoutMs: 1000 }); // a config without the setting
+    await old.m.recycle('test');
+    expect(old.opens.every((o) => o.payloadMs === 1000)).toBe(true);
+  });
+
+  it('trading sessions reopen first', async () => {
+    const { m, calls } = await setup();
+    m.sessions.get('2:ES').trading = true;
+    await m.maintenanceForTest(Date.parse('2026-11-30T22:10:00Z'));
+    expect(calls.filter((c) => c[0] === 'open')).toEqual([['open', '2:ES'], ['open', '1:NQ']]);
   });
 });
 

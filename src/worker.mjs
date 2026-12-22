@@ -245,7 +245,9 @@ async function liveRun(job) {
     // couple of series bars instead of the whole history.
     maxSeriesBars: Number.isFinite(job.max_series_bars) && job.max_series_bars > 0 ? job.max_series_bars : config.liveWarmupBars,
   });
-  if (!res.ok) return { ok: false, status: 400, detail: res.reason === 'data' ? res.error : `Script error: ${cleanError(res.error)}` };
+  // A run killed at its deadline surfaces from isolated-vm as "Promise was
+  // abandoned"; liveError names it a timeout, as the stream path always did.
+  if (!res.ok) return { ok: false, status: 400, detail: liveError(res) };
   return { ok: true, live: liveFields(res) };
 }
 
