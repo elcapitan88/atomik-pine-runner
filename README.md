@@ -73,6 +73,7 @@ HTTP request ─▶ server.mjs (auth, validation) ─▶ pool.mjs ─▶ worker.
 | `REDIS_URL` | — | where chart state is published (live indicators) |
 | `BACKEND_INTERNAL_URL` | `http://atomik-backend.internal:8000` | lists the scripts to run live |
 | `PINE_LIVE_WARMUP_BARS` | `5000` | history each live session keeps (and ships to the chart) |
+| `PINE_LIVE_OPEN_TIMEOUT_MS` | `120000` | limit for opening a live session from its whole history (warm-up, daily recycle); updates keep `PINE_LIVE_RUN_TIMEOUT_MS` |
 | `PINE_LIVE_STREAMING` | `true` | keep each live session's script open and update it incrementally; `false` = full re-run on every update |
 | `PINE_STREAM_WORKERS` | `1` | processes holding the live streams (separate from `PINE_WORKERS`) |
 | `PINE_MAX_STREAMS` | `8` | open streams (~40MB each); sessions beyond it use full re-runs |

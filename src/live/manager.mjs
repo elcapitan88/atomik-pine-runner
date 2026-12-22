@@ -161,7 +161,11 @@ export class LiveManager {
       this.pool.recycle?.();
       const closed = this.streams ? await this.streams.recycle() : 0;
       let reopened = 0;
-      for (const s of this.sessions.values()) {
+      // Trading sessions first: they hold positions and must be warm when the
+      // market reopens; a slow chart session never delays them.
+      const order = [...this.sessions.values()].sort((a, b) => Number(!!b.trading) - Number(!!a.trading));
+      for (const s of order) {
+        if (!this.sessions.has(s.key)) continue; // dropped by a sync meanwhile
         s.streamed = false;
         if (!this.streams || s.streamOff || !s.bars.length) continue;
         await this.#run(s);
@@ -606,7 +610,9 @@ export class LiveManager {
       s.streamed = false;
     }
     const bars = forming ? [...s.bars, forming] : s.bars;
-    const res = await this.streams.open(s.key, { source: s.source, symbol: s.symbol, timeframe: s.timeframe, bars, symbol_info: s.symbolInfo, max_series_bars: maxSeries, timeout_ms: timeoutMs, inputs: s.inputs }, { timeoutMs });
+    // An open runs the whole history: it gets the open limit, not the update one.
+    const openMs = Math.max(this.config.liveOpenTimeoutMs || 0, timeoutMs);
+    const res = await this.streams.open(s.key, { source: s.source, symbol: s.symbol, timeframe: s.timeframe, bars, symbol_info: s.symbolInfo, max_series_bars: maxSeries, timeout_ms: openMs, inputs: s.inputs }, { timeoutMs: openMs });
     if (res.ok) {
       s.streamed = true;
       s.streamOpens++;

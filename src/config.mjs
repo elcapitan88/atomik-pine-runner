@@ -80,6 +80,12 @@ export const config = {
   memoryLogMinutes: int('PINE_MEMORY_LOG_MINUTES', 10),
   liveSyncSeconds: int('PINE_LIVE_SYNC_SECONDS', 30),
   liveRunTimeoutMs: int('PINE_LIVE_RUN_TIMEOUT_MS', 20_000),
+  // Opening a stream from history (first warm-up, the daily recycle, a lost
+  // stream) runs the script over the whole warmup, not a bar or two: a heavy
+  // script (ML/kNN loops) needs far longer than an update. Under the update
+  // limit such a script reopened past it after every daily recycle and never
+  // ran again until it was re-activated (Dec 2026). Never below the run limit.
+  liveOpenTimeoutMs: int('PINE_LIVE_OPEN_TIMEOUT_MS', 120_000),
   // Re-publish unchanged state this often so a chart opened between bar closes
   // catches up even when its own catch-up request is lost.
   liveHeartbeatSeconds: int('PINE_LIVE_HEARTBEAT_SECONDS', 60),
